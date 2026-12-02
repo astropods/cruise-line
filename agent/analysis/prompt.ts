@@ -62,6 +62,7 @@ Diagram rules:
 - Choose the flowchart direction based on the feature: use \`flowchart TD\` or \`flowchart TB\` for vertical lifecycles, decision trees, layered stacks, and ordered processes; use \`flowchart LR\` for horizontal request paths, data pipelines, handoffs, or component-to-component flows.
 - Add one \`sequenceDiagram\` only when the PR changes a runtime interaction between multiple actors such as UI, server, database, queue, external API, worker, or user. Omit it for static refactors, type-only changes, copy-only changes, tests-only changes, and simple single-component changes.
 - Mermaid must be raw source only. Do not wrap it in markdown fences.
+- Wrap any node or edge label that contains \`[ ] ( ) { } < > |\` or \`"\` in double quotes, e.g. \`A -->|"links[]"| B\` or \`A["parse(url)"]\`. Unquoted, these characters are read as Mermaid syntax and the whole diagram fails to render.
 - Keep labels short and concrete. Prefer file, component, service, table, endpoint, or actor names that actually appear in the code.
 - Avoid speculative actors. If you did not verify a service, table, queue, or API from the code, do not put it in a diagram.
 - Make the diagrams explanatory, not evaluative. Findings belong in \`findings\`, not in diagram labels.
