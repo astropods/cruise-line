@@ -3,16 +3,21 @@
  * accepted where it belongs: an OAuth `state` from /api/auth/github must not
  * work as a session cookie.
  */
-import { beforeAll, describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
+import path from 'path';
 import { SignJWT } from 'jose';
-import { config } from './config.js';
-import { createSessionToken, signStateToken, verifySessionToken, verifyStateToken } from './github/tokens.js';
 
 const SECRET = 'test-session-secret-for-oauth-tokens';
 
-beforeAll(() => {
-  config.session.secret = SECRET;
-});
+// Module mocks are process-wide, and other files mock config with partial
+// objects that have no `session`, so this file brings its own
+mock.module(path.resolve(import.meta.dir, './config.ts'), () => ({
+  config: { session: { secret: SECRET, cookieName: 'cruise_session' } },
+  isGitHubConfigured: () => true,
+}));
+const { createSessionToken, signStateToken, verifySessionToken, verifyStateToken } = await import(
+  './github/tokens.js'
+);
 
 const session = { githubToken: 'gho_x', userId: 42, login: 'octo', avatarUrl: '' } as const;
 
