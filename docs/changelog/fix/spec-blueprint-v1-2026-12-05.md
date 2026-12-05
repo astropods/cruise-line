@@ -2,7 +2,7 @@
 
 ## Summary
 
-`astropods.yml` declared an outdated spec version. `blueprint/v1` is the only version the spec defines, and astro-spec now rejects every other value (astropods/astro-spec#44). A CLI on that release fails `ast` commands on this project until the value changes.
+`astropods.yml` declared an outdated spec version. `blueprint/v1` is the only version the spec defines. With astropods/astro-spec#44, `ast` warns on any other value, and a later release rejects it.
 
 ## Design
 
