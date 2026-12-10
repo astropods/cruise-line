@@ -28,6 +28,7 @@ import { join, relative, resolve } from 'path';
 import {
   cleanGitConfig, gitEnv, readRepoFile, redactCredentials, repoDirFor, repoFilePath, splitCloneUrl, toolStaysInRepo,
 } from './paths.js';
+import { fetchPrAndCheckout } from './checkout.js';
 
 const app = new Hono();
 
@@ -101,27 +102,6 @@ async function getCurrentSha(dir: string): Promise<string | null> {
   return result.ok ? result.stdout : null;
 }
 
-/** Fetch the PR head ref (or all branches if no prNumber) and checkout the target SHA. */
-async function fetchPrAndCheckout(
-  repoDir: string,
-  headSha: string,
-  prNumber: number | undefined,
-  auth: Record<string, string>,
-): Promise<{ ok: boolean; error?: string }> {
-  const fetchArgs = prNumber
-    ? ['git', 'fetch', 'origin', '--depth=50', `+refs/pull/${prNumber}/head:refs/remotes/origin/pr-head`]
-    : ['git', 'fetch', 'origin', '--depth=50'];
-  const fetchResult = await exec(fetchArgs, repoDir, auth);
-  if (!fetchResult.ok) {
-    return { ok: false, error: `fetch failed: ${fetchResult.stderr}` };
-  }
-  const checkoutResult = await exec(['git', 'checkout', headSha], repoDir);
-  if (!checkoutResult.ok) {
-    return { ok: false, error: `checkout failed: ${checkoutResult.stderr}` };
-  }
-  return { ok: true };
-}
-
 // Per-PR queue so clone operations on one checkout run one at a time
 const cloneLocks = new Map<string, Promise<void>>();
 
@@ -151,7 +131,7 @@ async function freshClone(
   // where headRef branch only exists on the fork, not the base repo).
   const cloneResult = await exec(['git', 'clone', '--depth=50', '--', url, '.'], repoDir, auth);
   if (!cloneResult.ok) throw new Error(`git clone failed: ${cloneResult.stderr}`);
-  const checkout = await fetchPrAndCheckout(repoDir, headSha, prNumber, auth);
+  const checkout = await fetchPrAndCheckout(exec, repoDir, headSha, prNumber, auth);
   if (!checkout.ok) throw new Error(`Post-clone setup failed: ${checkout.error}`);
 }
 
@@ -309,8 +289,8 @@ app.post('/ensure-clone', async (c) => {
           // Back to a config we wrote: drops old tokens in URLs and anything planted since
           await writeFile(join(repoDir, '.git', 'config'), cleanGitConfig(remote.url));
           if ((await getCurrentSha(repoDir)) === headSha) return;
-          // Try to update — fetch PR ref (works for forks) with branch fallback
-          if ((await fetchPrAndCheckout(repoDir, headSha, prNumber, auth)).ok) return;
+          // Try to update — fetch PR ref (works for forks) with a by-SHA fallback
+          if ((await fetchPrAndCheckout(exec, repoDir, headSha, prNumber, auth)).ok) return;
           // Update failed — fall through to fresh clone
         }
         await freshClone(repoDir, remote.url, headSha, prNumber, auth);
